@@ -122,7 +122,7 @@ error[E0373]: async block may outlive the current function, but
 
 ### `Send` 바운드
 
-`tokio::spawn`으로 스폰되는 태스크는 반드시 `Send`를 구현해야 합니다. 그래야, Tokio 런타임이 태스크가 `.await`로 중단된 때에 다른 스레드로 옮길 수 있습니다. 
+`tokio::spawn`으로 스폰되는 태스크는 반드시 `Send`를 구현해야 한다. 그래야, Tokio 런타임이 태스크가 `.await`로 중단된 때에 다른 스레드로 옮길 수 있다. 
 
 ```rust
 use tokio::task::yield_now;
@@ -144,8 +144,7 @@ async fn main() {
 }
 ```
 
-예를들어, 위의 코드는 컴파일되고 잘 실행되지만, 아래의 코드는 그렇지 않습니다.
-
+예를 들어, 위의 코드는 컴파일되고 잘 실행되지만, 아래의 코드는 그렇지 않다.
 
 ```rust
 use tokio::task::yield_now;
@@ -164,4 +163,6 @@ async fn main() {
     });
 }
 ```
+
+이 문제에 대해서는 따로 설명하겠다.
 
