@@ -124,5 +124,44 @@ error[E0373]: async block may outlive the current function, but
 
 `tokio::spawn`으로 스폰되는 태스크는 반드시 `Send`를 구현해야 합니다. 그래야, Tokio 런타임이 태스크가 `.await`로 중단된 때에 다른 스레드로 옮길 수 있습니다. 
 
+```rust
+use tokio::task::yield_now;
+use std::rc::Rc;
 
+#[tokio::main]
+async fn main() {
+    tokio::spawn(async {
+        // The scope forces `rc` to drop before `.await`.
+        {
+            let rc = Rc::new("hello");
+            println!("{}", rc);
+        }
+
+        // `rc` is no longer used. It is **not** persisted when
+        // the task yields to the scheduler
+        yield_now().await;
+    });
+}
+```
+
+예를들어, 위의 코드는 컴파일되고 잘 실행되지만, 아래의 코드는 그렇지 않습니다.
+
+
+```rust
+use tokio::task::yield_now;
+use std::rc::Rc;
+
+#[tokio::main]
+async fn main() {
+    tokio::spawn(async {
+        let rc = Rc::new("hello");
+
+        // `rc` is used after `.await`. It must be persisted to
+        // the task's state.
+        yield_now().await;
+
+        println!("{}", rc);
+    });
+}
+```
 
