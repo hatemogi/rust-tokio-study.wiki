@@ -164,5 +164,72 @@ async fn main() {
 }
 ```
 
-이 문제에 대해서는 따로 설명하겠다.
+이 문제에 대해서는 다음 장에서 따로 설명하겠다.
+
+## 값 보관
+
+`process` 함수를 구현해서 들어오는 명령어를 처리해보자. `HashMap`을 써서 값을 보관하겠다. `SET` 명렁어는 `HashMap`에 값을 추가하고, `GET` 명령어는 값을 읽어오도록 한다. 더불어, 한 커넥션에서 여러 명령어를 받을 수 있도록 루프를 사용하겠다.
+
+```rust
+use tokio::net::TcpStream;
+use mini_redis::{Connection, Frame};
+
+async fn process(socket: TcpStream) {
+    use mini_redis::Command::{self, Get, Set};
+    use std::collections::HashMap;
+
+    // hashmap을 써서 데이터를 보관하겠다
+    let mut db = HashMap::new();
+
+    // `mini-redis`에 구현한 Connection으로 소켓으로 들어온 프레임을 분석한다.
+    let mut connection = Connection::new(socket);
+
+    // `read_frame`으로 명령어를 받는다
+    while let Some(frame) = connection.read_frame().await.unwrap() {
+        let response = match Command::from_frame(frame).unwrap() {
+            Set(cmd) => {
+                // 값을 `Vec<u8>`로 저장한다.
+                db.insert(cmd.key().to_string(), cmd.value().to_vec());
+                Frame::Simple("OK".to_string())
+            }
+            Get(cmd) => {
+                if let Some(value) = db.get(cmd.key()) {
+                    // `Frame::Bulk`는 데이터가 `Bytes`타입이라고 여긴다. 
+                    // 나중에는 다른타입으로 변환하겠지만, 여기서는,
+                    // `into()`를 써서 `&Vec<u8>`를 `Bytes`로 변환한다.
+                    Frame::Bulk(value.clone().into())
+                } else {
+                    Frame::Null
+                }
+            }
+            cmd => panic!("unimplemented {:?}", cmd),
+        };
+
+        // 클라이언트에게 응답을 보낸다.
+        connection.write_frame(&response).await.unwrap();
+    }
+}
+```
+
+서버를 시작시켜보자.
+
+```sh
+$ cargo run
+```
+
+다른 터미널 창에서, `hello-redis` 예제를 실행해보자.
+
+```sh
+$ cargo run --example hello-redis
+```
+
+그러면 결과는 아래와 같다.
+
+```sh
+got value from the server; result=Some(b"world")
+```
+
+이제 값을 저장하고 읽을 수 있게 됐다. 하지만 문제가 남아있는데, 여러 커넥션에 걸쳐서 데이터가 공유되지는 않고 있다는 점이다. 다른 소켓 연결에서 GET을 해보면 아무 값도 찾지 못할 것이다. 
+
+다음 섹션에서 여러 소켓에 걸쳐서 데이터를 보관하도록 구현해보겠다.
 
